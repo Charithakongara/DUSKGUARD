@@ -13,7 +13,10 @@ export default function Assessment({ journey, onProceedToDashboard, onBack }) {
     try {
       const lat = journey.location?.latitude ?? 17.385;
       const lon = journey.location?.longitude ?? 78.4867;
-      const data = await getWeatherAssessment(lat, lon);
+      const data = await getWeatherAssessment(lat, lon, {
+        startLocation: journey.startLocation,
+        destination: journey.destination,
+      });
       setWeatherData(data);
     } catch (err) {
       setError(err.message || 'Unable to load weather assessment.');
@@ -65,6 +68,7 @@ export default function Assessment({ journey, onProceedToDashboard, onBack }) {
 
   const w = weatherData?.weather || {};
   const c = weatherData?.cautionAssessment || {};
+  const aiBriefing = weatherData?.aiBriefing || null;
   const level = (c.level || 'LOW').toUpperCase();
 
   const bannerClass =
@@ -126,6 +130,25 @@ export default function Assessment({ journey, onProceedToDashboard, onBack }) {
           </div>
         </div>
       </div>
+
+      {/* AI Route Safety Briefing (Gemini 2.5 Flash with offline fallback) */}
+      {aiBriefing?.text && (
+        <div className="ai-briefing-card">
+          <div className="ai-briefing-header">
+            <span className="ai-briefing-title">AI Route Safety Briefing</span>
+            <span
+              className={`ai-source-badge ${
+                aiBriefing.source === 'gemini' ? 'gemini' : 'fallback'
+              }`}
+            >
+              {aiBriefing.source === 'gemini'
+                ? aiBriefing.model || 'Gemini'
+                : 'Offline Fallback'}
+            </span>
+          </div>
+          <p className="ai-briefing-text">{aiBriefing.text}</p>
+        </div>
+      )}
 
       {/* Factors & Transparency Note */}
       <div className="tips-list">

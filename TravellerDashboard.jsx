@@ -47,12 +47,27 @@ export default function TravellerDashboard({
 
         // If backend reports ESCALATION_REQUIRED, call POST /escalate
         if (statusData.checkInStatus === 'ESCALATION_REQUIRED') {
-          await escalateJourney(journey.journeyId);
-          updatedStatus = 'ESCALATED';
+          const escalationRes = await escalateJourney(journey.journeyId);
+          updatedStatus = escalationRes.journey?.status || 'ESCALATED';
+          onUpdateJourney((prev) => ({
+            ...prev,
+            ...(escalationRes.journey || {}),
+            status: updatedStatus,
+            checkInStatus: statusData.checkInStatus,
+            escalationMessage: escalationRes.message,
+            alertDelivery: escalationRes.alertDelivery,
+            escalationSummary:
+              escalationRes.escalationSummary ||
+              escalationRes.journey?.escalationSummary ||
+              prev.escalationSummary,
+            nextCheckInAt: statusData.nextCheckInAt || prev.nextCheckInAt,
+            lastLocationUpdateAt: statusData.lastLocationUpdateAt || prev.lastLocationUpdateAt,
+          }));
           setFeedback({
             text: 'Check-in overdue past grace period — escalation recorded in DuskGuard.',
             type: 'danger',
           });
+          return;
         }
 
         onUpdateJourney((prev) => ({
@@ -128,9 +143,13 @@ export default function TravellerDashboard({
       onUpdateJourney((prev) => ({
         ...prev,
         ...(res.journey || {}),
-        status: res.journey?.status || 'ESCALATED',
+        status: res.journey?.status || 'HELP_REQUESTED',
         escalationMessage: res.message,
         alertDelivery: res.alertDelivery,
+        escalationSummary:
+          res.escalationSummary ||
+          res.journey?.escalationSummary ||
+          prev.escalationSummary,
       }));
       setFeedback({
         text: `${res.message} (${res.alertDelivery})`,
@@ -182,10 +201,11 @@ export default function TravellerDashboard({
   };
 
   const statusUpper = (journey.status || 'ACTIVE').toUpperCase();
+  const isAlertActive = ['ESCALATED', 'HELP_REQUESTED'].includes(statusUpper);
   const isClosed = ['COMPLETED', 'CANCELLED'].includes(statusUpper);
 
   const statusClass =
-    statusUpper === 'ESCALATED'
+    isAlertActive
       ? 'status-escalated'
       : journey.checkInStatus === 'CHECK_IN_OVERDUE'
       ? 'status-pending'
@@ -227,7 +247,7 @@ export default function TravellerDashboard({
             </div>
             <div
               className={`timer-digits ${
-                statusUpper === 'ESCALATED' ? 'danger' : secondsLeft < 120 ? 'urgent' : ''
+                isAlertActive ? 'danger' : secondsLeft < 120 ? 'urgent' : ''
               }`}
             >
               {isClosed ? '--:--' : formatTimer(secondsLeft)}

@@ -100,7 +100,7 @@ export default function CreateJourney({ onJourneyCreated }) {
         trustedContactInfo: formData.trustedContactInfo.trim(),
       });
     } catch (err) {
-      setError(err.message || 'Unable to connect to backend at http://localhost:3000.');
+      setError(err.message || 'Unable to connect to the DuskGuard Firebase backend.');
     } finally {
       setSubmitting(false);
     }

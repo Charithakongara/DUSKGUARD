@@ -518,3 +518,67 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* AI Safety Briefing & Incident Summary Cards */
+.ai-briefing-card {
+  background: linear-gradient(135deg, rgba(45, 212, 191, 0.08), rgba(96, 165, 250, 0.08));
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  border-radius: 10px;
+  padding: 1.1rem 1.3rem;
+  margin-bottom: 1.5rem;
+}
+
+.ai-incident-summary {
+  background-color: var(--bg-navy);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  margin-top: 0.85rem;
+}
+
+.ai-briefing-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+}
+
+.ai-briefing-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--accent-teal);
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+}
+
+.ai-briefing-title.incident {
+  color: #fca5a5;
+}
+
+.ai-source-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  letter-spacing: 0.2px;
+}
+
+.ai-source-badge.gemini {
+  background: rgba(96, 165, 250, 0.15);
+  color: var(--accent-blue);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+}
+
+.ai-source-badge.fallback {
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--text-muted);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.ai-briefing-text {
+  color: var(--text-white);
+  font-size: 0.93rem;
+  line-height: 1.55;
+}

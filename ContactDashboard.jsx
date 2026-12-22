@@ -63,9 +63,13 @@ export default function ContactDashboard({ journey, assessment, onUpdateJourney,
 
   const statusUpper = (liveStatus?.journeyStatus || journey.status || 'ACTIVE').toUpperCase();
   const checkInState = liveStatus?.checkInStatus || journey.checkInStatus || 'ON_TRACK';
+  const isHelpRequested = statusUpper === 'HELP_REQUESTED';
   const isEscalated =
-    statusUpper === 'ESCALATED' || checkInState === 'ESCALATION_REQUIRED';
+    statusUpper === 'ESCALATED' ||
+    isHelpRequested ||
+    checkInState === 'ESCALATION_REQUIRED';
   const isOverdue = checkInState === 'CHECK_IN_OVERDUE';
+  const incidentSummary = journey.escalationSummary || null;
 
   const statusClass = isEscalated
     ? 'status-escalated'
@@ -106,7 +110,9 @@ export default function ContactDashboard({ journey, assessment, onUpdateJourney,
             className={`toast-banner ${isEscalated || isOverdue ? 'danger' : ''}`}
             style={{ marginBottom: '1.25rem' }}
           >
-            {isEscalated
+            {isHelpRequested
+              ? 'ALERT: Traveller requested help in DuskGuard. External SMS/call delivery is not configured in this MVP.'
+              : isEscalated
               ? 'ALERT: Escalation recorded in DuskGuard. External SMS/call delivery is not configured in this MVP.'
               : isOverdue
               ? 'WARNING: Traveller check-in is overdue and currently inside the grace period.'
@@ -126,11 +132,16 @@ export default function ContactDashboard({ journey, assessment, onUpdateJourney,
               }}
             >
               <h3 style={{ color: '#fca5a5', marginBottom: '0.5rem' }}>
-                Escalation Record Active
+                {isHelpRequested ? 'Help Request Active' : 'Escalation Record Active'}
               </h3>
               <div className="info-row">
                 <span className="info-label">Reason</span>
-                <strong>{journey.escalationMessage || 'Help requested or check-in missed'}</strong>
+                <strong>
+                  {journey.escalationMessage ||
+                    (isHelpRequested
+                      ? 'Traveller explicitly requested help'
+                      : 'Check-in missed past grace period')}
+                </strong>
               </div>
               <div className="info-row">
                 <span className="info-label">Alert Delivery</span>
@@ -144,6 +155,23 @@ export default function ContactDashboard({ journey, assessment, onUpdateJourney,
                     : 'Not available'}
                 </strong>
               </div>
+              {incidentSummary?.text && (
+                <div className="ai-incident-summary">
+                  <div className="ai-briefing-header">
+                    <span className="ai-briefing-title incident">AI Incident Summary</span>
+                    <span
+                      className={`ai-source-badge ${
+                        incidentSummary.source === 'gemini' ? 'gemini' : 'fallback'
+                      }`}
+                    >
+                      {incidentSummary.source === 'gemini'
+                        ? incidentSummary.model || 'Gemini'
+                        : 'Offline Fallback'}
+                    </span>
+                  </div>
+                  <p className="ai-briefing-text">{incidentSummary.text}</p>
+                </div>
+              )}
             </div>
           )}
 

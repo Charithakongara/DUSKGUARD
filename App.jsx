@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import Home from './pages/home.jsx';
+import Home from './pages/Home.jsx';
 import CreateJourney from './pages/CreateJourney.jsx';
 import Assessment from './pages/Assessment.jsx';
 import TravellerDashboard from './pages/TravellerDashboard.jsx';

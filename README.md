@@ -71,38 +71,34 @@ The backend records the request and updates the journey's escalation state. This
 ## How it works
 
 ```text
-     TRAVELLER & TRUSTED CONTACT
+             TRAVELLER
                  |
                  v
-         DUSKGUARD FRONTEND (React)
-        (Firebase Hosting / Vite)
+          DUSKGUARD FRONTEND
                  |
                  v
-        FIREBASE CLOUD FUNCTIONS v2
-          (Express REST API)                
+            API GATEWAY
                  |
+                 v
+           AWS LAMBDA
                  |
-        +--------------------+---------------------+
-        |                    |                     |
-        v                    v                     v
-     WEATHER               JOURNEY             CHECK-IN &
-    ASSESSMENT              LOGIC              ESCALATION
-        |                     |                   |
-  +------+------+             +---------+---------+
-  |             |                       |
-  v             v                       v
-OPEN-METEO    GEMINI              CLOUD FIRESTORE
- API       3.5 FLASH LITE           (journeys DB)
-                 |                       |
-                 +-----------+-----------+
-                             |
-                             V
-                  JOURNEY STATE & AI BRIEFINGS
-               (Route Briefing & Incident Summary)
- 
+        +--------+---------+
+        |        |         |
+        v        v         v
+     WEATHER  JOURNEY   CHECK-IN &
+      DATA    LOGIC     ESCALATION
+        |        |         |
+        |        +----+----+
+        |             |
+        v             v
+    OPEN-METEO     DYNAMODB
+                      |
+                      v
+              JOURNEY STATE
+              & EVENT DATA
 ```
 
-The frontend communicates with a serverless API. The backend handles journey operations, check-in validation, location updates, and escalation state transitions. 
+The frontend communicates with a serverless API. The backend handles journey operations, check-in validation, location updates, and escalation state transitions. Journey information is persisted in DynamoDB-compatible storage.
 
 The weather assessment is retrieved separately through Open-Meteo.
 
@@ -110,19 +106,19 @@ The weather assessment is retrieved separately through Open-Meteo.
 
 ## Technology stack
 
-
 | Layer | Technology |
 |---|---|
 | Backend runtime | Node.js 22 |
-| Serverless compute | Firebase Cloud Functions v2 |
-| API routing | Express.js REST API on Cloud Functions |
-| Database | Cloud Firestore (`journeys` collection) |
-| AI safety & incident briefings | Google Gemini (`gemini-3.5-flash-lite` via `@google/genai`) |
-| Local emulation | Firebase Local Emulator Suite (with automatic in-memory fallback) |
-| Weather data | Open-Meteo API |
-| Frontend | React + Vite Web Application (Firebase Hosting) |
+| Serverless compute | AWS Lambda |
+| API routing | Amazon API Gateway / AWS SAM |
+| Database | Amazon DynamoDB |
+| Local AWS emulation | LocalStack |
+| Container environment | Docker |
+| Serverless development | AWS SAM CLI |
+| Weather data | Open-Meteo |
+| Frontend | Web application |
 
-The backend is structured around a modular Express REST API on Firebase Cloud Functions, with journey state and persistence managed through Cloud Firestore operations and real-time route/incident briefings powered by Google Gemini.
+The backend is structured around a single API handler, with journey state and persistence managed through DynamoDB operations.
 
 ## Backend API
 
@@ -173,9 +169,10 @@ These decisions shaped the MVP more than adding features simply for the sake of 
 
 - Node.js 22
 - npm
-- Firebase CLI (`firebase-tools`)
-- Google AI Studio API Key (Gemini `gemini-3.5-flash-lite`)
-- Java JDK 25+ *(optional — only required if running the local Cloud Firestore Emulator; otherwise Cloud Functions automatically uses an in-memory store for local development)*
+- Docker
+- AWS CLI
+- AWS SAM CLI
+- LocalStack
 
 ### 1. Clone the repository
 
@@ -195,34 +192,33 @@ npm install
 For local AWS emulation, configure dummy credentials in PowerShell:
 
 ```powershell
-Configure your Gemini API key and Firestore collection in `firebase-backend/functions/.env` (copy from `.env.example`):
-
-```env
-GEMINI_API_KEY=your_google_ai_studio_api_key
-FIRESTORE_COLLECTION=journeys
+$env:AWS_ACCESS_KEY_ID = "test"
+$env:AWS_SECRET_ACCESS_KEY = "test"
+$env:AWS_DEFAULT_REGION = "ap-south-1"
 ```
 
-### 4. Install backend dependencies
+### 4. Start LocalStack
 
-```bash
-cd firebase-backend/functions
-npm install
+Run LocalStack with its DynamoDB service available at port `4566`.
+
+Ensure the `DuskGuardJourneys` table exists in the `ap-south-1` region.
 
 ### 5. Build the backend
 
 ```bash
-cd firebase-backend
-npx firebase-tools emulators:start --only functions --project duskguard-local
+sam build
 ```
 
 ### 6. Start the local API
 
 ```bash
-cd firebase-backend
-npx firebase-tools emulators:start --only functions --project duskguard-local
+sam local start-api --region ap-south-1 --host 0.0.0.0 --port 3000
+```
 
-  
-curl (http://127.0.0.1:5001/duskguard-local/us-central1/api/health)
+### 7. Verify the service
+
+```bash
+curl http://localhost:3000/health
 ```
 
 The health endpoint should return the service status and storage information.
@@ -232,31 +228,23 @@ The health endpoint should return the service status and storage information.
 ## Project structure
 
 ```text
-## Project structure
-
-```text
-DuskGuard-Google/
+DuskGuard/
 │
-├── duskguard-frontend/          # React + Vite web application
-│   └── src/
-│       ├── pages/               # Home, PlanJourney, Assessment, Dashboard, ContactDashboard
-│       └── services/            # REST API client for Firebase Functions
+├── frontend/                  # Web application
 │
-├── firebase-backend/
-│   ├── firebase.json            # Firebase Hosting & Functions emulator config
-│   ├── firestore.rules          # Cloud Firestore security rules
-│   └── functions/
-│       ├── .env.example         # Environment variable template
-│       ├── package.json         # Backend dependencies (@google/genai, express, firebase-admin)
-│       └── src/
-│           ├── index.js         # Firebase Cloud Functions v2 Express API
-│           ├── gemini.js        # Gemini 3.5 Flash Lite safety briefing & incident summary generator
-│           ├── journeys.js      # Journey lifecycle, check-in, & escalation logic (Firestore + local fallback)
-│           └── weather.js       # Open-Meteo real-time weather & 0–12 caution scorer
+├── src/
+│   └── handlers/
+│       └── app.mjs            # Main API handler
 │
+├── __tests__/                 # Unit tests
+├── events/                    # Sample invocation events
+│
+├── template.yaml              # AWS SAM infrastructure
+├── package.json               # Dependencies and scripts
+├── package-lock.json
+├── samconfig.toml
 ├── .gitignore
 └── README.md
-
 ```
 
 ---
@@ -267,12 +255,11 @@ We believe a technical project is stronger when its boundaries are as clear as i
 
 DuskGuard is currently a hackathon MVP. Its implementation has the following limitations:
 
-- **Local infrastructure:** The demonstrated backend runs on the Firebase Local Emulator Suite (with an automatic in-memory fallback when the Firestore Emulator is not running). It is not yet deployed as a production Google Cloud / Firebase project.
+- **Local infrastructure:** The demonstrated backend uses AWS SAM and LocalStack for local AWS service emulation. It is not a production AWS cloud deployment.
 - **Location tracking:** Location updates depend on the frontend submitting coordinates. Continuous background GPS tracking is not guaranteed.
-- **Automated scheduling:** The current backend evaluates check-in status through API requests; a production Cloud Scheduler background job is not configured.
-- **External notifications:** Help requests and escalations are recorded in the application and summarized by Gemini (`gemini-3.5-flash-lite`). SMS and voice delivery are not integrated.
-- **AI fallback:** When `GEMINI_API_KEY` is unset or rate-limited, route briefings and incident summaries fall back to deterministic offline summaries.
-- **Security:** Production Firebase Authentication, authorization, and trusted-contact access controls remain future work.
+- **Automated scheduling:** The current backend evaluates check-in status through API requests; a production background scheduler is not configured.
+- **External notifications:** Help requests and escalation are recorded in the application. SMS and voice delivery are not integrated.
+- **Security:** Production authentication, authorization, and trusted-contact access controls remain future work.
 - **Weather scoring:** The caution score is a transparent heuristic, not a clinically or statistically validated measure of personal danger. Visibility is not directly measured by the current weather endpoint.
 
 These are important next steps for taking the prototype towards a production-ready service.
@@ -281,12 +268,37 @@ These are important next steps for taking the prototype towards a production-rea
 
 Our next priorities are:
 
-- Secure traveller and trusted-contact authentication via Firebase Authentication.
+- Secure traveller and trusted-contact authentication.
 - Reliable background location updates with explicit consent.
-- Automated check-in monitoring and escalation using Cloud Scheduler and Cloud Functions.
-- SMS and voice notification integrations (e.g., Twilio) alongside Gemini incident briefings.
-- Production Firebase Hosting, Cloud Functions, and Cloud Firestore deployment with Cloud Logging and monitoring.
+- Automated check-in monitoring and escalation.
+- SMS and voice notification integrations.
+- Production AWS deployment, monitoring, and error handling.
 - Stronger privacy, retention, and data-deletion controls.
+
+---
+
+## The team behind DuskGuard
+
+Built collaboratively for a hackathon, with a focus on turning a real-world problem into a working application.
+
+### Mounika Avuluri — Backend Development & AWS Integration
+
+- Designed and implemented the backend API and core journey workflows.
+- Developed journey creation, retrieval, location update, check-in, and extension operations.
+- Implemented overdue check-in evaluation and help-request/escalation workflows.
+- Integrated DynamoDB-compatible persistence for journey state.
+- Integrated Open-Meteo weather data and the environmental caution-scoring logic.
+- Set up and tested the local serverless environment using AWS SAM, Docker, and LocalStack.
+- Worked on backend validation, API testing, and frontend-backend connectivity.
+
+### Charitha Kongara — Frontend Development
+
+- Developed the DuskGuard web application and traveller-facing interface.
+- Worked on the journey experience, status presentation, and user interactions.
+- Integrated the frontend with the backend API.
+- Worked on presenting journey updates and help-request information through the application interface.
+
+**Together, we built DuskGuard around one simple belief: getting home safely should never feel like a journey taken alone.**
 
 ---
 
