@@ -195,21 +195,24 @@ npm install
 For local AWS emulation, configure dummy credentials in PowerShell:
 
 ```powershell
-$env:AWS_ACCESS_KEY_ID = "test"
-$env:AWS_SECRET_ACCESS_KEY = "test"
-$env:AWS_DEFAULT_REGION = "ap-south-1"
+Configure your Gemini API key and Firestore collection in `firebase-backend/functions/.env` (copy from `.env.example`):
+
+```env
+GEMINI_API_KEY=your_google_ai_studio_api_key
+FIRESTORE_COLLECTION=journeys
 ```
 
-### 4. Start LocalStack
+### 4. Install backend dependencies
 
-Run LocalStack with its DynamoDB service available at port `4566`.
-
-Ensure the `DuskGuardJourneys` table exists in the `ap-south-1` region.
+```bash
+cd firebase-backend/functions
+npm install
 
 ### 5. Build the backend
 
 ```bash
-sam build
+cd firebase-backend
+npx firebase-tools emulators:start --only functions --project duskguard-local
 ```
 
 ### 6. Start the local API
